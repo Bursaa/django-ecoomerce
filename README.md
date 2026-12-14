@@ -8,7 +8,7 @@ z Allegro i OLX.
 
 - Python 3
 - Django 4.2 oraz pakiety `django-extensions`, `django-crispy-forms`,
-  `crispy-bootstrap5`, `Pillow` i `requests`
+  `crispy-bootstrap5`, `Pillow`, `requests` i `python-dotenv`
 
 Repozytorium nie zawiera `requirements.txt`, dlatego zaleznosci trzeba
 zainstalowac samodzielnie w srodowisku wirtualnym.
@@ -18,7 +18,11 @@ zainstalowac samodzielnie w srodowisku wirtualnym.
 ```powershell
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install "Django>=4.2,<5" django-extensions django-crispy-forms crispy-bootstrap5 Pillow requests
+python -m pip install "Django>=4.2,<5" django-extensions django-crispy-forms crispy-bootstrap5 Pillow requests python-dotenv
+if (-not (Test-Path .env)) {
+    Copy-Item .env.example .env
+    python -c "from dotenv import set_key; from secrets import token_urlsafe; set_key('.env', 'DJANGO_SECRET_KEY', token_urlsafe(48))"
+}
 python manage.py migrate
 python manage.py runserver
 ```
@@ -27,10 +31,15 @@ Aplikacja bedzie dostepna pod `http://127.0.0.1:8000/`. Django uzywa
 SQLite; do panelu administracyjnego mozna utworzyc konto poleceniem
 `python manage.py createsuperuser`.
 
-## Allegro
+## Konfiguracja
 
-Domyslnie uzywane jest srodowisko sandbox. Aby korzystac z produkcji, ustaw
-zmienna srodowiskowa `ALLEGRO_ENV=production`; dla sandboxa mozna ustawic
-`ALLEGRO_ENV=sandbox`. Dane aplikacji przekaz przez zmienne
-`ALLEGRO_CLIENT_ID` i `ALLEGRO_CLIENT_SECRET`, odpowiednie dla wybranego
-srodowiska. Nie zapisuj ich w repozytorium.
+Ustawienia sa wczytywane z pliku `.env`; zmienne systemowe maja przed nim
+pierwszenstwo. Plik `.env` jest ignorowany przez Git i nie nalezy go publikowac.
+`DJANGO_SECRET_KEY` jest wymagany; nowy klucz uniewaznia istniejace sesje.
+W produkcji ustaw `DJANGO_DEBUG=False` oraz odpowiednia, oddzielona przecinkami
+liste hostow w `DJANGO_ALLOWED_HOSTS`.
+
+W `.env` uzupelnij dane aplikacji `ALLEGRO_CLIENT_ID`, `ALLEGRO_CLIENT_SECRET`,
+`OLX_CLIENT_ID` i `OLX_CLIENT_SECRET`, a takze adresy `ALLEGRO_SITE_URL`
+i `OLX_SITE_URL` dostepne dla odpowiednich serwisow. Domyslnie Allegro
+uzywa sandboxa; ustaw `ALLEGRO_ENV=production`, aby wybrac produkcje.

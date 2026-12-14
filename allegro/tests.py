@@ -11,10 +11,15 @@ class AllegroEnvironmentTests(SimpleTestCase):
         env = os.environ.copy()
         env.pop("ALLEGRO_ENV", None)
         env["DJANGO_SETTINGS_MODULE"] = "Carshop.settings"
+        env["DJANGO_SECRET_KEY"] = "test-key"
         env["ALLEGRO_CLIENT_ID"] = "test-client"
+        env["ALLEGRO_SITE_URL"] = "http://127.0.0.1:8000"
+        env["OLX_SITE_URL"] = "http://127.0.0.1:8000"
         if environment is not None:
             env["ALLEGRO_ENV"] = environment
         code = (
+            "from unittest.mock import patch; "
+            "patch('dotenv.load_dotenv', return_value=False).start(); "
             "import django; django.setup(); "
             "from allegro import platform_senders as p; "
             "import json; "

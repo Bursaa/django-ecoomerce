@@ -20,8 +20,8 @@ else:
     raise ValueError("ALLEGRO_ENV must be 'sandbox' or 'production'")
 TOKEN_URL = AUTH_URL + "token"
 
-SITE = "https://bursaa.pythonanywhere.com/"
-REDIRECT_URI = SITE + "allegro/Auth_callback"
+SITE = os.environ["ALLEGRO_SITE_URL"]
+REDIRECT_URI = SITE.rstrip("/") + "/allegro/Auth_callback"
 
 
 

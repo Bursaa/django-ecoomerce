@@ -1,18 +1,19 @@
 import requests
 import json
+import os
 from django.utils import timezone
 from django.shortcuts import redirect, HttpResponse
 from store.models import Product, Token
 import datetime
 
 # important settings for olx configurations
-CLIENT_ID = ""  # wprowadź Client_ID aplikacji  OLX
-CLIENT_SECRET = ""  # wprowadź Client_Secret aplikacji OLX
+CLIENT_ID = os.environ.get("OLX_CLIENT_ID", "")
+CLIENT_SECRET = os.environ.get("OLX_CLIENT_SECRET", "")
 ENV_URL = "https://www.olx.pl/api/partner/"
 TOKEN_URL = "https://www.olx.pl/api/open/oauth/token"
 
-SITE = "Your_Domain_URL"
-REDIRECT_URI = SITE + "/olx/Auth_callback/"
+SITE = os.environ["OLX_SITE_URL"]
+REDIRECT_URI = SITE.rstrip("/") + "/olx/Auth_callback/"
 
 
 def response_5_second_redirection(data, redirect_url="/admin/store/product"):
