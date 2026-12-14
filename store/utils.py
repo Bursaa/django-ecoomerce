@@ -45,7 +45,7 @@ def cartData(request):
             customer = Customer.objects.create(user=request.user,
                                                name=request.user.first_name + " " + request.user.last_name,
                                                email=request.user.email)
-        order, created = Order.objects.get_or_create(customer=customer, complete=False)
+        order, created = Order.objects.get_or_create(customer=customer, payment_complete=False)
         items = order.orderitem_set.all()
         cartItems = order.get_cart_items
         customer_phone_number = customer.phone_number
@@ -71,7 +71,7 @@ def guestOrder(request, data):
     customer.phone_number = data['customer']
     customer.save()
 
-    order, created = Order.objects.get_or_create(customer=customer, complete=False)
+    order, created = Order.objects.get_or_create(customer=customer, payment_complete=False)
 
     for item in items:
         product = Product.objects.get(id=item['product']['id'])

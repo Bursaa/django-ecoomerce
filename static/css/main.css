@@ -72,11 +72,30 @@ h1,h2,h3,h4,h5,h6{
 
 .cart-row{
 	display: flex;
+	flex-wrap: wrap;
     align-items: flex-stretch;
     padding-bottom: 10px;
     margin-bottom: 10px;
     border-bottom: 1px solid #ececec;
 
+}
+.cart-header{
+    display:none;
+}
+
+.cart-row-header{
+	display: flex;
+	flex-wrap: wrap;
+    align-items: flex-stretch;
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid #ececec;
+
+}
+.cart-row-element{
+    display: flex;
+	flex-wrap: wrap;
+    align-items: flex-stretch;
 }
 
 .quantity{
@@ -112,12 +131,12 @@ h1,h2,h3,h4,h5,h6{
 }
 
 .product-details {
-    flex: 2;
+    flex: 1;
     padding: 20px;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    width:50%;
+    width:100%;
     height:auto;
 }
 
@@ -137,20 +156,71 @@ h1,h2,h3,h4,h5,h6{
     margin: 0;
 }
 
-.product-image{
-    max-width: 150%;
+.product-image-up{
+    flex:1;
+    max-width: 100%;
     height: auto;
-
+    display:none;
 }
+
+.product-image-down{
+    flex:1;
+    width:50vw;
+    height: auto;
+    display:inline;
+}
+.wrapper {
+    position:relative;
+    min-height:100vh;
+}
+
+.store-div{
+    margin-left: 220px;
+    padding: 10px;
+}
+.store-div-hide{
+    margin-left: 220px;
+    padding: 10px;
+}
+
 .sidebar {
-    width: 250px;
+    width:200px;
     height: 100%;
     position: absolute;
-    top: 55px;
-    left: 0px;
+    left: 0;
     background-color: #333;
-    padding-top: 10px;
     color: white;
+}
+.sidebar-show{
+    width:200px;
+    height: 100%;
+    position: absolute;
+    left: 0;
+    background-color: #333;
+    color: white;
+}
+.fold-button{
+        width:40px;
+        float:right;
+        display:none;
+        transform-origin: center center;
+        transform:rotate(90deg);
+}
+.unfold-button{
+        width:40px;
+        position: absolute;
+        left: 0;
+        display: none;
+        transform-origin: center center;
+        transform:rotate(-90deg);
+}
+.unfold-button-hide{
+        width:40px;
+        position: absolute;
+        left: 0;
+        display: none;
+        transform-origin: center center;
+        transform:rotate(-90deg);
 }
 
 /* Styl linków w panelu bocznym */
@@ -160,7 +230,12 @@ h1,h2,h3,h4,h5,h6{
     color: white;
     display: block;
 }
-
+.sidebar-show a {
+    padding: 10px;
+    text-decoration: none;
+    color: white;
+    display: block;
+}
 
 main {
     display: flex;
@@ -201,7 +276,10 @@ table {
     width: 100%;
     border-collapse: collapse;
 }
+tr{
+    width: 100%;
 
+}
 th, td {
     padding: 10px;
     text-align: left;
@@ -227,9 +305,105 @@ form input {
     border: 1px solid #ddd;
     border-radius: 3px;
 }
+.Headers{
+    width:30%;
+    flex-direction:column;
+}
+
+.OrderItems{
+    overflow-x:auto;
+    whitespace: nowrap;
+    width:70%;
+}
+.Total{
+    float:left;
+    width:70%;
+    position: flex;
+    flex-direction:column;
+    margin-left: 30%;
+}
 
 
+@media screen and (max-width: 500px) {
+    .unfold-button{
+        width:40px;
+        display: block;
+        float:right;
+        transform-origin: center center;
+        transform:rotate(-90deg);
+    }
+    .unfold-button-hide{
+        width:40px;
+        display: none;
+        float:right;
+        transform-origin: center center;
+        transform:rotate(-90deg);
+    }
+    .sidebar {
+        width: 100%;
+        height: 100%;
+        position: absolute;
+        left: 0;
+        background-color: #333;
+        color: white;
+        display:none;
+    }
+    .sidebar-show{
+        width: 100%;
+        height: 100%;
+        position: absolute;
+        left: 0;
+        background-color: #333;
+        color: white;
+    }
+    .fold-button{
+        width:40px;
+        display: block;
+        float:right;
+        transform-origin: center center;
+        transform:rotate(90deg);
+    }
+    .store-div{
+        margin-left: 0; /* Zdejmujemy margines, aby treść wyświetlała się na całej szerokości */
 
+    }
+    .store-div-hide{
+        margin-left: 0; /* Zdejmujemy margines, aby treść wyświetlała się na całej szerokości */
+        display:none;
+    }
+    .cart-row{
+        flex-direction: column;
+    }
+    .cart-row-header{
+        display:none;
+    }
+    .cart-header{
+        display:block;
+    }
+    .row-image{
+	width: 100%;
+    }
+    .product-image-up{
+        display:inline-block;
+    }
+    .product-image-down{
+        display:none;
+    }
+    .product-container{
+        flex-direction:column;
+    }
+    .Headers{
+    width:100%
+    }
 
-
-
+    .OrderItems{
+        overflow-x:auto;
+        whitespace: nowrap;
+        width:100%;
+    }
+    .Total{
+        float:left;
+        width:100%;
+        margin-left: 0%;
+    }
+}

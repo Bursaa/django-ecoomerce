@@ -2,6 +2,7 @@ from django import forms
 
 
 class MyForm(forms.Form):
+
     def __init__(self, *args, **kwargs):
         form_data = kwargs.pop('form_data', [])
         super(MyForm, self).__init__(*args, **kwargs)
@@ -20,7 +21,7 @@ class MyForm(forms.Form):
                     label=field_name,
                     choices=[(value, value) for value in field_values],
                     widget=forms.Select(attrs={'class': 'form-control'}),
-                    required=True
+                    required=True,
                 )
             elif field_type == 'string':
                 # Tworzenie pola tekstowego z ograniczeniami min i max

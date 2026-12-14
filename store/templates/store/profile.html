@@ -32,15 +32,12 @@
         </section>
     </main>
 
-    <style>
-    </style>
-
 
     <section class="orders">
         <h2>Zamówienia</h2>
         {% for order in orders %}
             <div class="input-group mb-3">
-                 <div class="input-group-text" style="flex-direction:column">
+                <div class="input-group-text Headers">
                      <strong>ID Zamówienia:</strong> {{order.transaction_id}}
                      <strong>Data Zamówienia:</strong> {{order.date_ordered}}
                      <strong>Transakcja:</strong>
@@ -50,37 +47,32 @@
                         <a style="color:red">Nieukończona</a>
                      {% endif %}
                 </div>
-                <div class="input-group-text" style="flex-direction:column">
-                     <table>
-            <thead>
-                <tr>
-                    <th>Zdjecie Produktu:</th>
-                    <th>Nazwa Produktu:</th>
-                    <th>Ilość:</th>
-                    <th>Cena:</th>
-                    <th>Suma:</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for orderitem in order.orderitem_set.all %}
-                    <tr>
-                        <td><img style="width:80px" src="{{orderitem.product.imageURL}}"></td>
-                        <td>{{ orderitem.product.name }}</td>
-                        <td>{{ orderitem.quantity }}</td>
-                        <td>{{ orderitem.product.price }}</td>
-                        <td>{{orderitem.get_total}} PLN</td>
-                    </tr>
-                {% endfor %}
-                <tr>
-                    <th></th>
-                    <th></th>
-                    <th></th>
-                    <th>Suma Zamówienia:</th>
-                    <th>{{order.get_cart_total}} PLN</th>
-                </tr>
-
-            </tbody>
-        </table>
+                <div class="input-group-text OrderItems">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Zdjecie Produktu:</th>
+                                <th>Nazwa Produktu:</th>
+                                <th>Ilość:</th>
+                                <th>Cena:</th>
+                                <th>Suma:</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for orderitem in order.orderitem_set.all %}
+                                <tr>
+                                    <td><img style="width:80px" src="{{orderitem.product.imageURL}}"></td>
+                                    <td>{{ orderitem.product.name }}</td>
+                                    <td>{{ orderitem.quantity }}</td>
+                                    <td>{{ orderitem.product.price }}</td>
+                                    <td>{{orderitem.get_total}} PLN</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="input-group-text Total">
+                    <strong> Suma Zamówienia:  </strong> {{order.get_cart_total}} PLN
                 </div>
             </div>
 

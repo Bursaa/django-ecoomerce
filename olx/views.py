@@ -1,8 +1,12 @@
 from .platform_senders import *
 from .forms import MyForm
 from django.shortcuts import render, redirect
-from store.models import Product, Token
+from store.models import Product, Token, Customer
 from django.http import HttpResponse
+
+import urllib3
+
+urllib3.disable_warnings()
 
 
 def Auth(request):
@@ -10,15 +14,13 @@ def Auth(request):
 
 
 def Auth_callback(request):
-    allegro_token, created = Token.objects.get_or_create(name="allegro")
-    if not allegro_token.authorized:
+    olx_token, created = Token.objects.get_or_create(name="olx")
+    if not olx_token.authorized:
         code = request.GET.get('code')
         result = get_access_token(code)
 
         if isinstance(result, HttpResponse):
-            res = HttpResponse(result)
-            res['Refresh'] = '5;url=/Auth_site/'
-            return res
+            return response_5_second_redirection(result, "/Auth_site/")
         else:
             return redirect('Auth_site')
     else:
@@ -26,234 +28,185 @@ def Auth_callback(request):
 
 
 def callback(request, product_id, action):
-
     product = Product.objects.get(id=product_id)
-    try:
-        id_cat = product.subcategory.allegro_id
-    except:
-        id_cat = product.category.allegro_id
-
+    id_cat = get_olxid_of_product_category(product)
     is_leaf = is_category_leaf(id_cat)
 
     if isinstance(is_leaf, HttpResponse):
-        res = HttpResponse(is_leaf)
-        res['Refresh'] = '5;url=/admin/store/product'
-        return res
+        return response_5_second_redirection(is_leaf)
     elif not is_leaf:
-        res = HttpResponse("Nie można dodać produktu w tej kategorii - kategoria nie jest lisciem")
-        res['Refresh'] = '5;url=/admin/store/product'
-        return res
+        return response_5_second_redirection("Nie można dodać produktu w tej kategorii - kategoria nie jest lisciem")
     elif is_leaf:
         request.session['product_id'] = product_id
 
-        if action == 'add':
+        if action == 'add' or action == 'change':
             result = get_required_parameters(id_cat)
 
             if isinstance(result, HttpResponse):
-                res = HttpResponse(result)
-                res['Refresh'] = '5;url=/admin/store/product'
-                return res
+                return response_5_second_redirection(result)
             else:
-                product_params, offer_params = result
+                params = result
 
-            request.session['product_params'] = product_params
-            request.session['offer_params'] = offer_params
-
-            return redirect("/allegro/get_form")
+            request.session['olx_params'] = params
+            request.session['action'] = action
+            return redirect("/olx/get_form")
         elif action == 'delete':
-            return redirect("/allegro/end_offer")
-        elif action == 'change':
-            return redirect("/allegro/change_offer")
+            return redirect("/olx/end_offer")
 
 
 def get_form(request):
-    product_params = request.session.get('product_params')
-    offer_params = request.session.get('offer_params')
+    params = request.session.get('olx_params')
+    action = request.session.get('action')
     if request.method == 'POST':
-        product_form = MyForm(request.POST, form_data=product_params)
-        offer_form = MyForm(request.POST, form_data=offer_params)
-        if product_form.is_valid() and offer_form.is_valid():
-            allegro_params_product = []
-            allegro_params_offer = []
-            for name, value in product_form.fields.items():
-                allegro_params_product.append({'name': name, 'values': [str(product_form.cleaned_data[name])]})
-            for name, value in offer_form.fields.items():
-                allegro_params_offer.append({'name': name, 'values': [str(offer_form.cleaned_data[name])]})
-            request.session['product_params'] = allegro_params_product
-            request.session['offer_params'] = allegro_params_offer
-            return redirect("/allegro/create_offer/")
+        product_form = MyForm(request.POST, form_data=params)
+        if product_form.is_valid():
+            olx_params = []
+            for name in product_form.fields.keys():
+                if product_form.multiple[name]:
+                    olx_params.append({"code": product_form.codes[name],
+                                       "value": None, "values": [str(product_form.cleaned_data[name])]})
+                else:
+                    olx_params.append({"code": product_form.codes[name],
+                                       "value": str(product_form.cleaned_data[name]), "values": []})
+            request.session['olx_params'] = olx_params
+            if action == 'add':
+                return redirect("/olx/create_offer/")
+            elif action == 'change':
+                return redirect("/olx/change_offer/")
         else:
-            return render(request, 'allegro/allegro_form.html', {'product_form': product_form, 'offer_form': offer_form})
+            return render(request, 'olx/olxform.html', {'product_form': product_form})
     else:
-        product_form = MyForm(form_data=product_params)
-        offer_form = MyForm(form_data=offer_params)
-        return render(request, 'allegro/allegro_form.html', {'product_form': product_form, 'offer_form': offer_form})
+        product_form = MyForm(form_data=params)
+        return render(request, 'olx/olxform.html', {'product_form': product_form})
 
 
 def create_offer(request):
-    product_params = request.session.get('product_params')
-    offer_params = request.session.get('offer_params')
+    product_params = request.session.get('olx_params')
     prod_id = request.session.get('product_id')
     product = Product.objects.get(id=prod_id)
+    user = request.user
+    customer = Customer.objects.get(user=user)
+
+    id_cat = get_olxid_of_product_category(product)
 
     try:
-        id_cat = product.subcategory.allegro_id
-    except:
-        id_cat = product.category.allegro_id
-
-    try:
-        allegro_token = Token.objects.get(name="allegro")
-        token = allegro_token.access_token
-        url = ENV_URL + "sale/product-offers"
-        headers = {'Authorization': 'Bearer ' + token, 'Accept': "application/vnd.allegro.public.v1+json",
-                   'Content-Type': 'application/vnd.allegro.public.v1+json'}
+        olx_token = Token.objects.get(name="olx")
+        token = olx_token.access_token
+        url = ENV_URL + "adverts/"
+        headers = {'Authorization': 'Bearer ' + token, 'Accept': "application/json",
+                   'Content-Type': 'application/json', "Version": "2.0"}
 
         product_data = {
-            "productSet": [{
-                "product": {
-                    "name": str(product.name),
-                    "description": str(product.description),
-                    "category": {
-                        "id": str(id_cat)
-                    },
-                    "parameters": product_params,
-                    "images": [
-                        "https://picsum.photos/200/300"
-                    ]
-                }
-            }],
-            "parameters": offer_params,
-            "sellingMode": {
-                "price": {
-                    "amount": str(product.price),
-                    "currency": "PLN"
-                }
+            "title": str(product.name),
+            "description": str(product.description),
+            "category_id": id_cat,
+            "advertiser_type": "private",
+            "contact": {
+                "name": str(customer.name),
+                "phone": str(customer.phone_number),
             },
-            "stock": {
-                "available": product.max_quantity,
-            }
+            "location": {
+                "city_id": 8959,
+                "district_id": 259,
+            },
+            "images": [{'url': SITE + str(product.imageURL)}],
+            "price": {
+                "value": str(product.price),
+                "currency": "PLN",
+                "negotiable": False,
+                "trade": False,
+                "budget": False
+            },
+            "attributes": product_params,
         }
-        result = requests.post(url, headers=headers, json=product_data, verify=True, allow_redirects=True)
-        if result.status_code == 201 or result.status_code == 202:
+        result = requests.post(url, headers=headers, json=product_data, verify=False, timeout=10)
+        if result.status_code == 200:
             product_data = result.json()
-            product.allegro_offer_id = str(product_data['id'])
+            product.olx_offer_id = str(product_data['data']['id'])
             product.save()
             return redirect("/admin/store/product")
         else:
-            response = HttpResponse(result)
-            response['Refresh'] = '5;url=/admin/store/product'
-            return response
+            return response_5_second_redirection(result)
 
     except requests.exceptions.HTTPError as err:
-        res = HttpResponse(err)
-        res['Refresh'] = '5;url=/admin/store/product'
-        return res
+        return response_5_second_redirection(err)
 
 
 def end_offer(request):
-    allegro_token = Token.objects.get(name="allegro")
-    token = allegro_token.access_token
+    olx_token = Token.objects.get(name="olx")
+    token = olx_token.access_token
     prod_id = request.session.get('product_id')
     product = Product.objects.get(id=prod_id)
-    offers_url = ENV_URL + "sale/offers"
-    headers = {'Authorization': 'Bearer ' + token, 'Accept': "application/vnd.allegro.public.v1+json",
-               'Content-Type': 'application/vnd.allegro.public.v1+json'}
-    response = requests.get(offers_url, headers=headers)
 
-    if response.status_code == 200:
-        offers_data = response.json()
-        desired_offer = None
-
-        for offer in offers_data['offers']:
-            if str(product.allegro_offer_id) in offer['id']:
-                desired_offer = offer
-
-        if desired_offer:
-            product_id = desired_offer['id']
-            end_product_url = ENV_URL + "sale/product-offers/" + str(product_id)
-            data = {
-                "publication": {"status": "ENDED"},
-            }
-            response = requests.patch(end_product_url, headers=headers, json=data, verify=False)
-            if response.status_code == 202 or response.status_code == 200:
-                product.allegro_offer_id = 'not added'
+    if product.olx_offer_id == 'not added':
+        return response_5_second_redirection("Produkt nie jest dodany na OLX")
+    else:
+        deactivate_advert_url = ENV_URL + "adverts/" + str(product.olx_offer_id) + "/commands"
+        headers = {'Authorization': 'Bearer ' + token, 'Accept': "application/json",
+                   'Content-Type': 'application/json', "Version": "2.0"}
+        deactivate_advert_data = {
+            "command": "deactivate",
+            "is_success": True
+        }
+        response = requests.post(deactivate_advert_url, json=deactivate_advert_data, headers=headers)
+        if response.status_code == 204:
+            headers = {'Authorization': 'Bearer ' + token, 'Accept': "application/json", "Version": "2.0"}
+            end_product_url = ENV_URL + "adverts/" + str(product.olx_offer_id)
+            response = requests.delete(end_product_url, headers=headers, verify=False)
+            if response.status_code == 204:
+                product.olx_offer_id = 'not added'
                 product.save()
                 return redirect("/admin/store/product")
             else:
-                res = HttpResponse(str(response.status_code) + str(response.text))
-                res['Refresh'] = '5;url=/admin/store/product'
-                return res
+                return response_5_second_redirection(str(response.status_code) + str(response.text))
         else:
-            res = HttpResponse("Product not found")
-            res['Refresh'] = '5;url=/admin/store/product'
-            return res
-    else:
-        res = HttpResponse(str(response.status_code) + str(response.text))
-        res['Refresh'] = '5;url=/admin/store/product'
-        return res
+            return response_5_second_redirection(str(response.status_code) + str(response.text))
 
 
 def change_offer(request):
-    allegro_token = Token.objects.get(name="allegro")
-    token = allegro_token.access_token
+    olx_token = Token.objects.get(name="olx")
+    token = olx_token.access_token
+    product_params = request.session.get('olx_params')
     prod_id = request.session.get('product_id')
     product = Product.objects.get(id=prod_id)
-    offers_url = ENV_URL + "sale/offers"
-    headers = {'Authorization': 'Bearer ' + token, 'Accept': "application/vnd.allegro.public.v1+json",
-               'Content-Type': 'application/vnd.allegro.public.v1+json'}
-    response = requests.get(offers_url, headers=headers)
+    user = request.user
+    customer = Customer.objects.get(user=user)
 
-    if response.status_code == 200:
-        offers_data = response.json()
-        desired_offer = None
-
-        for offer in offers_data['offers']:
-            if str(product.allegro_offer_id) in offer['id']:
-                desired_offer = offer
-
-        if desired_offer:
-            try:
-                id_cat = product.subcategory.allegro_id
-            except:
-                id_cat = product.category.allegro_id
-
-            product_id = desired_offer['id']
-            change_product_url = ENV_URL + "sale/product-offers/" + str(product_id)
-            product_data = {
-                "productSet": [{
-                    "product": {
-                        "name": str(product.name),
-                        "description": str(product.description),
-                        "category": {
-                            "id": str(id_cat)
-                        },
-                        "images": [
-                            "https://picsum.photos/200/300"
-                        ]
-                    }
-                }],
-                "sellingMode": {
-                    "price": {
-                        "amount": str(product.price),
-                        "currency": "PLN"
-                    }
-                },
-                "stock": {
-                    "available": product.max_quantity,
-                }
-            }
-            response = requests.patch(change_product_url, headers=headers, json=product_data, verify=False)
-            if response.status_code == 202 or response.status_code == 200:
-                return redirect("/admin/store/product")
-            else:
-                res = HttpResponse(str(response.status_code) + str(response.text))
-                res['Refresh'] = '5;url=/admin/store/product'
-                return res
-        else:
-            res = HttpResponse("Product not found")
-            res['Refresh'] = '5;url=/admin/store/product'
-            return res
+    if product.olx_offer_id == "not added":
+        return response_5_second_redirection("Produkt nie jest dodany na OLX")
     else:
-        res = HttpResponse(str(response.status_code) + str(response.text))
-        res['Refresh'] = '5;url=/admin/store/product'
-        return res
+        id_cat = get_olxid_of_product_category(product)
+
+        change_product_url = ENV_URL + "adverts/" + str(product.olx_offer_id)
+        headers = {'Authorization': 'Bearer ' + token, 'Accept': "application/json",
+                   'Content-Type': 'application/json', "Version": "2.0"}
+
+        product_data = {
+            "title": str(product.name),
+            "description": str(product.description),
+            "category_id": id_cat,
+            "advertiser_type": "private",
+            "contact": {
+                "name": str(customer.name),
+                "phone": str(customer.phone_number),
+            },
+            "location": {
+                "city_id": 8959,
+                "district_id": 259,
+            },
+            "images": [{'url': SITE + str(product.imageURL)}],
+            "price": {
+                "value": str(product.price),
+                "currency": "PLN",
+                "negotiable": False,
+                "trade": False,
+                "budget": False
+            },
+            "attributes": product_params,
+        }
+        response = requests.put(change_product_url, headers=headers, json=product_data, verify=True,
+                                allow_redirects=True)
+        if response.status_code == 200:
+            return redirect("/admin/store/product")
+        else:
+            return response_5_second_redirection(str(response.status_code) + str(response.text))

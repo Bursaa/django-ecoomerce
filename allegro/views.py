@@ -1,8 +1,8 @@
 from .platform_senders import *
 from .forms import MyForm
-from django.shortcuts import render, redirect
+from django.shortcuts import render, redirect, reverse
 from store.models import Product, Token
-from django.http import HttpResponse
+from django.http import HttpResponse, HttpResponseRedirect
 
 
 def Auth(request):
@@ -16,9 +16,7 @@ def Auth_callback(request):
         result = get_access_token(code)
 
         if isinstance(result, HttpResponse):
-            res = HttpResponse(result)
-            res['Refresh'] = '5;url=/Auth_site/'
-            return res
+            return response_5_second_redirection(result, redirect_url="/Auth_site/")
         else:
             return redirect('Auth_site')
     else:
@@ -28,21 +26,19 @@ def Auth_callback(request):
 def callback(request, product_id, action):
 
     product = Product.objects.get(id=product_id)
-    try:
-        id_cat = product.subcategory.allegro_id
-    except:
-        id_cat = product.category.allegro_id
+    olx_action = request.GET.get('OLX', '')
+    if olx_action != 'None':
+        request.session['olx_action'] = olx_action
+    else:
+        request.session['olx_action'] = None
 
+    id_cat = get_allegroid_of_product_category(product)
     is_leaf = is_category_leaf(id_cat)
 
     if isinstance(is_leaf, HttpResponse):
-        res = HttpResponse(is_leaf)
-        res['Refresh'] = '5;url=/admin/store/product'
-        return res
+        return response_5_second_redirection(is_leaf)
     elif not is_leaf:
-        res = HttpResponse("Nie można dodać produktu w tej kategorii - kategoria nie jest lisciem")
-        res['Refresh'] = '5;url=/admin/store/product'
-        return res
+        return response_5_second_redirection("Nie można dodać produktu w tej kategorii - kategoria nie jest lisciem")
     elif is_leaf:
         request.session['product_id'] = product_id
 
@@ -50,9 +46,7 @@ def callback(request, product_id, action):
             result = get_required_parameters(id_cat)
 
             if isinstance(result, HttpResponse):
-                res = HttpResponse(result)
-                res['Refresh'] = '5;url=/admin/store/product'
-                return res
+                return response_5_second_redirection(result)
             else:
                 product_params, offer_params = result
 
@@ -95,12 +89,10 @@ def create_offer(request):
     offer_params = request.session.get('offer_params')
     prod_id = request.session.get('product_id')
     product = Product.objects.get(id=prod_id)
+    olx_action = request.session.get('olx_action')
 
-    try:
-        id_cat = product.subcategory.allegro_id
-    except:
-        id_cat = product.category.allegro_id
-
+    id_cat = get_allegroid_of_product_category(product)
+    print(SITE + str(product.imageURL))
     try:
         allegro_token = Token.objects.get(name="allegro")
         token = allegro_token.access_token
@@ -118,7 +110,7 @@ def create_offer(request):
                     },
                     "parameters": product_params,
                     "images": [
-                        "https://picsum.photos/200/300"
+                        SITE + str(product.imageURL)
                     ]
                 }
             }],
@@ -138,23 +130,24 @@ def create_offer(request):
             product_data = result.json()
             product.allegro_offer_id = str(product_data['id'])
             product.save()
-            return redirect("/admin/store/product")
+            if olx_action is not None:
+                return HttpResponseRedirect(reverse('olx-callback', args=(prod_id, str(olx_action))))
+            else:
+                return redirect("/admin/store/product")
         else:
-            response = HttpResponse(result)
-            response['Refresh'] = '5;url=/admin/store/product'
-            return response
+            return response_5_second_redirection(result)
 
     except requests.exceptions.HTTPError as err:
-        res = HttpResponse(err)
-        res['Refresh'] = '5;url=/admin/store/product'
-        return res
+        return response_5_second_redirection(err)
 
 
 def end_offer(request):
     allegro_token = Token.objects.get(name="allegro")
     token = allegro_token.access_token
     prod_id = request.session.get('product_id')
+    olx_action = request.session.get('olx_action')
     product = Product.objects.get(id=prod_id)
+
     offers_url = ENV_URL + "sale/offers"
     headers = {'Authorization': 'Bearer ' + token, 'Accept': "application/vnd.allegro.public.v1+json",
                'Content-Type': 'application/vnd.allegro.public.v1+json'}
@@ -178,26 +171,25 @@ def end_offer(request):
             if response.status_code == 202 or response.status_code == 200:
                 product.allegro_offer_id = 'not added'
                 product.save()
-                return redirect("/admin/store/product")
+                if olx_action is not None:
+                    return HttpResponseRedirect(reverse('olx-callback', args=(prod_id, str(olx_action))))
+                else:
+                    return redirect("/admin/store/product")
             else:
-                res = HttpResponse(str(response.status_code) + str(response.text))
-                res['Refresh'] = '5;url=/admin/store/product'
-                return res
+                return response_5_second_redirection(str(response.status_code) + str(response.text))
         else:
-            res = HttpResponse("Product not found")
-            res['Refresh'] = '5;url=/admin/store/product'
-            return res
+            return response_5_second_redirection("Product nie został znaleziony w ofertach")
     else:
-        res = HttpResponse(str(response.status_code) + str(response.text))
-        res['Refresh'] = '5;url=/admin/store/product'
-        return res
+        return response_5_second_redirection(str(response.status_code) + str(response.text))
 
 
 def change_offer(request):
     allegro_token = Token.objects.get(name="allegro")
     token = allegro_token.access_token
     prod_id = request.session.get('product_id')
+    olx_action = request.session.get('olx_action')
     product = Product.objects.get(id=prod_id)
+
     offers_url = ENV_URL + "sale/offers"
     headers = {'Authorization': 'Bearer ' + token, 'Accept': "application/vnd.allegro.public.v1+json",
                'Content-Type': 'application/vnd.allegro.public.v1+json'}
@@ -212,10 +204,7 @@ def change_offer(request):
                 desired_offer = offer
 
         if desired_offer:
-            try:
-                id_cat = product.subcategory.allegro_id
-            except:
-                id_cat = product.category.allegro_id
+            id_cat = get_allegroid_of_product_category(product)
 
             product_id = desired_offer['id']
             change_product_url = ENV_URL + "sale/product-offers/" + str(product_id)
@@ -244,16 +233,13 @@ def change_offer(request):
             }
             response = requests.patch(change_product_url, headers=headers, json=product_data, verify=False)
             if response.status_code == 202 or response.status_code == 200:
-                return redirect("/admin/store/product")
+                if olx_action is not None:
+                    return HttpResponseRedirect(reverse('olx-callback', args=(prod_id, str(olx_action))))
+                else:
+                    return redirect("/admin/store/product")
             else:
-                res = HttpResponse(str(response.status_code) + str(response.text))
-                res['Refresh'] = '5;url=/admin/store/product'
-                return res
+                return response_5_second_redirection(str(response.status_code) + str(response.text))
         else:
-            res = HttpResponse("Product not found")
-            res['Refresh'] = '5;url=/admin/store/product'
-            return res
+            return response_5_second_redirection("Product nie został znaleziony w ofertach")
     else:
-        res = HttpResponse(str(response.status_code) + str(response.text))
-        res['Refresh'] = '5;url=/admin/store/product'
-        return res
+        return response_5_second_redirection(str(response.status_code) + str(response.text))

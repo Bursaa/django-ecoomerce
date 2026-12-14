@@ -4,8 +4,9 @@
 {% block content %}
     <form method="POST" class="form-group">
         {% csrf_token %}
-        <h1>Parametry produktu</h1>
+        <h1>Parametry produktu- OLX</h1>
         {{ product_form|crispy }}
         <button type="submit" class="btn btn-primary">Zapisz</button>
     </form>
 {% endblock content %}
+

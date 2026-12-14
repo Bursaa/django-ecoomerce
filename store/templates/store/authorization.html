@@ -21,7 +21,7 @@
         {% if olx_authorized %}
             <h3 style="text-align: center; margin-bottom: 20px;" >Autoryzacja OLX aktualna</h3>
         {% else %}
-            <a class="btn-lg btn-success" style="text-align: center; margin-bottom: 20px;" href="#">
+            <a class="btn-lg btn-success" style="text-align: center; margin-bottom: 20px;" href="{% url 'olx-auth' %}">
                 Autoryzacja OLX
             </a>
         {% endif %}

@@ -4,7 +4,7 @@
 {% block content %}
     <form method="POST" class="form-group">
         {% csrf_token %}
-        <h1>Parametry produktu</h1>
+        <h1>Parametry produktu- Allegro</h1>
         {{ product_form|crispy }}
         {% if offer_form %}
             <h1>Parametry oferty</h1>
@@ -13,3 +13,4 @@
         <button type="submit" class="btn btn-primary">Zapisz</button>
     </form>
 {% endblock content %}
+

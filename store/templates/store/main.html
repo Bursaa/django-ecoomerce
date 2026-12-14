@@ -7,7 +7,7 @@
 	<meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-	<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
 
 	<link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.4.1/css/bootstrap.min.css"
 		  integrity="sha384-Vkoo8x4CGsO3+Hhxv8T/Q5PaXtkKtu6ug5TOeNV6gBiFeWPGFN9MuhOf23Q9Ifjh" crossorigin="anonymous">
@@ -65,17 +65,22 @@
 </head>
 <body>
 
-	<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+		<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
 		<a class="navbar-brand" href="{% url 'store' %}">Car-shop</a>
+		<button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+			<span class="navbar-toggler-icon"></span>
+		</button>
+
 		<div class="collapse navbar-collapse" id="navbarSupportedContent">
 			<ul class="navbar-nav mr-auto">
-			  <li class="nav-item active">
-				  <a class="nav-link" href="{% url 'store' %}">Sklep <span class="sr-only">(current)</span></a>
-			  </li>
 				<li class="nav-item active">
-				  <a class="nav-link" href="{% url 'contact' %}">Kontakt <span class="sr-only">(current)</span></a>
-			  </li>
-		  	</ul>
+					<a class="nav-link" href="{% url 'store' %}">Sklep <span class="sr-only">(current)</span></a>
+				</li>
+				<li class="nav-item active">
+					<a class="nav-link" href="{% url 'contact' %}">Kontakt <span class="sr-only">(current)</span></a>
+				</li>
+			</ul>
+
 			<ul class="navbar-nav mr-auto">
 			  <li class="nav-item active">
 				  <form method="GET" class="d-flex" action="{% url 'search' %}">
@@ -86,27 +91,28 @@
 	    	</ul>
 
 			<div class="form-inline my-2 my-lg-0">
-				<a href="{% url 'profile' %}" id="user-profile-Button" class="hidden">
-					<img  style="width:40px; margin-right:15px" src="{% static 'images/profile-icon.png' %}">
+				<a href="{% url 'profile' %}" id="user-profile-Button">
+					<img style="width:40px; margin-right:15px" src="{% static 'images/profile-icon.png' %}">
 				</a>
-
 				<a href="/accounts/login" class="btn btn-warning" id="login_out_Button">Zaloguj</a>
 				<a href="{% url 'cart' %}">
-					<img  id="cart-icon" src="{% static 'images/cart.png' %}">
+					<img id="cart-icon" src="{% static 'images/cart.png' %}">
 				</a>
-				<p id="cart-total">{{cartItems}}</p>
+				<p id="cart-total">{{ cartItems }}</p>
 			</div>
 		</div>
 	</nav>
 
-     <div class="container-fluid">
-            <br>
-            {% block content %}
 
+	<div class="container-fluid wrapper">
+		{% block sidebar %}
 
-            {% endblock content %}
+		{% endblock sidebar %}
+		<br>
+		{% block content %}
+
+		{% endblock content %}
 	 </div>
-
 
 	<script src="https://code.jquery.com/jquery-3.4.1.slim.min.js" integrity="sha384-J6qa4849blE2+poT4WnyKhv5vZF5SrPo0iEjwBvKU7imGFAV0wwj1yYfoRSJoZ+n" crossorigin="anonymous"></script>
 

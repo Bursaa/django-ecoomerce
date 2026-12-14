@@ -6,6 +6,7 @@ from django.contrib.auth.models import User
 class Category(models.Model):
     name = models.CharField(max_length=200, null=True)
     allegro_id = models.IntegerField(null=True)
+    olx_id = models.IntegerField(null=True)
 
     def __str__(self):
         return self.name
@@ -15,6 +16,7 @@ class Subcategory(models.Model):
     name = models.CharField(max_length=200, null=True)
     category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True)
     allegro_id = models.IntegerField(null=True)
+    olx_id = models.IntegerField(null=True)
 
     def __str__(self):
         if self.category:
@@ -30,10 +32,7 @@ class Customer(models.Model):
     phone_number = models.CharField(max_length=13, null=True, blank=True)
 
     def __str__(self):
-        try:
-            return self.phone_number + "-" + self.email
-        except:
-            return self.email
+        return self.email
 
 
 class Product(models.Model):
@@ -95,11 +94,12 @@ class Product(models.Model):
 class Order(models.Model):
     customer = models.ForeignKey(Customer, on_delete=models.SET_NULL, blank=True, null=True)
     date_ordered = models.DateTimeField(auto_now_add=True)
-    complete = models.BooleanField(default=False, null=True, blank=False)
+    payment_complete = models.BooleanField(default=False, null=True, blank=False)
+    sended_to_customer = models.BooleanField(default=False, null=True, blank=False)
     transaction_id = models.CharField(max_length=200, null=True)
 
     def __str__(self):
-        return str(self.customer)+" - "+str(self.date_ordered) + " - " + str(self.complete)
+        return str(self.customer)
 
     @property
     def get_cart_total(self):
@@ -125,9 +125,9 @@ class OrderItem(models.Model):
         return total
 
     def __str__(self):
-        try:
-            return self.order.transaction_id + " - " + self.product.name
-        except:
+        if self.order.payment_complete:
+            return self.product.name + " - " + str(self.quantity)
+        else:
             return "Zamówienie nie dokończone"
 
 

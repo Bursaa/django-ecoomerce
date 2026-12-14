@@ -100,3 +100,27 @@ for(var i=0; i<dropdown_buttons.length; i++ ){
 
     })
 }
+
+try{
+    var fold_button = document.getElementById('fold-button');
+    var unfold_button = document.getElementById('unfold-button');
+    var sidebar = document.getElementById('sidebar');
+    var container = document.getElementById('container');
+
+    fold_button.addEventListener('click', function() {
+        sidebar.classList.replace("sidebar-show", "sidebar")
+        container.classList.replace("store-div-hide", "store-div")
+        unfold_button.classList.replace("unfold-button-hide", "unfold-button")
+
+    })
+
+    unfold_button.addEventListener('click', function() {
+        sidebar.classList.replace("sidebar", "sidebar-show")
+        container.classList.replace("store-div", "store-div-hide")
+        unfold_button.classList.replace("unfold-button", "unfold-button-hide")
+    })
+}
+catch(TypeError){
+    console.log("Error")
+}
+

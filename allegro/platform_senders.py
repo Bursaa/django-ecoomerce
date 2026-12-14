@@ -1,24 +1,45 @@
 import requests
 import json
+import os
 from django.utils import timezone
 from django.shortcuts import redirect, HttpResponse
-from store.models import Product, Token
-import urllib3
+from store.models import Product, Token, Information
 import datetime
-urllib3.disable_warnings()
 
 # important settings for allegro configurations
-CLIENT_ID = ""  # wprowadź Client_ID aplikacji
-CLIENT_SECRET = ""  # wprowadź Client_Secret aplikacji
-ENV_URL = "https://api.allegro.pl.allegrosandbox.pl/"
-TOKEN_URL = "https://allegro.pl.allegrosandbox.pl/auth/oauth/token"
+CLIENT_ID = os.environ.get("ALLEGRO_CLIENT_ID", "")
+CLIENT_SECRET = os.environ.get("ALLEGRO_CLIENT_SECRET", "")
+ALLEGRO_ENV = os.environ.get("ALLEGRO_ENV", "sandbox")
+if ALLEGRO_ENV == "sandbox":
+    ENV_URL = "https://api.allegro.pl.allegrosandbox.pl/"
+    AUTH_URL = "https://allegro.pl.allegrosandbox.pl/auth/oauth/"
+elif ALLEGRO_ENV == "production":
+    ENV_URL = "https://api.allegro.pl/"
+    AUTH_URL = "https://allegro.pl/auth/oauth/"
+else:
+    raise ValueError("ALLEGRO_ENV must be 'sandbox' or 'production'")
+TOKEN_URL = AUTH_URL + "token"
 
-REDIRECT_URI = "http://localhost:8000/allegro/Auth_callback"
+SITE = "https://bursaa.pythonanywhere.com/"
+REDIRECT_URI = SITE + "allegro/Auth_callback"
+
+
+
+def response_5_second_redirection(data, redirect_url="/admin/store/product"):
+    response = HttpResponse(data)
+    response['Refresh'] = '10;url='+ redirect_url
+    return response
+
+
+def get_allegroid_of_product_category(product):
+    try:
+        return product.subcategory.allegro_id
+    except:
+        return product.category.allegro_id
 
 
 def get_auth_code():
-    allegro_auth_url = "https://allegro.pl.allegrosandbox.pl/auth/oauth/authorize?response_type=code&client_id=" \
-                       + CLIENT_ID + "&redirect_uri=" + REDIRECT_URI
+    allegro_auth_url = AUTH_URL + "authorize?response_type=code&client_id="+ CLIENT_ID + "&redirect_uri=" + REDIRECT_URI
     return redirect(allegro_auth_url)
 
 
@@ -131,7 +152,7 @@ def change_quantity(offer_id, quantity):
 
 
 # Tasks
-def refresh_tokens_every_4_hours():
+def refresh_allegro_token():
     try:
         allegro_token = Token.objects.get(name="allegro")
         refresh_token = allegro_token.refresh_token
@@ -148,7 +169,7 @@ def refresh_tokens_every_4_hours():
         print("Failed to refresh token, because of HTTP error: ", err)
 
 
-def check_quants_every_5_seconds():
+def check_quants():
     try:
         allegro_token = Token.objects.get(name="allegro")
         token = allegro_token.access_token
@@ -168,12 +189,14 @@ def check_quants_every_5_seconds():
                             if int(product.max_quantity) > int(offer_quantity):
                                 product.max_quantity = int(offer_quantity)
                                 product.save()
+                                information = Information.objects.create(title ="Allegro- element buyed")
+                                information.save()
                             elif int(product.max_quantity) < int(offer_quantity):
                                 change_quantity(offer_id, int(product.max_quantity))
             else:
                 print(offers_result.text)
         else:
-            refresh_tokens_every_4_hours()
+            refresh_allegro_token()
     except requests.exceptions.HTTPError as err:
         print("Failed to check quantity of offers because of HTTP error: ", err)
 
@@ -185,6 +208,7 @@ def check_time_of_invalidation():
         if token.time_of_invalidation < time_now:
             token.authorized = False
             token.save()
+            refresh_allegro_token()
 
 
 
